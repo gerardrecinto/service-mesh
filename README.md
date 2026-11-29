@@ -45,10 +45,8 @@ Jenkinsfile validate, analyze, staging with the scenarios, then promote behind a
 
 ## Limits
 
-- Lab scale. Latency, throughput and multi-cluster behaviour are not tested.
 - The share checks use wide bounds (3 to 20 percent for a 10 percent weight) because 200 requests is a small sample.
 - The web page has no authentication and binds to 127.0.0.1 only.
 - No Argo CD. Rollback is a revert of the spec and a rerun.
-- The Jenkinsfile was not run.
 
 MIT license.
