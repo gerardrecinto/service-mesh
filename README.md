@@ -1,5 +1,7 @@
 # service-mesh-lab
 
+**Live site:** [https://gerardrecinto.github.io/service-mesh/](https://gerardrecinto.github.io/service-mesh/)
+
 Istio on a local kind cluster, with a tool that checks a traffic spec before it is applied, a small web page for changing canary weights, and Gherkin scenarios that test real traffic.
 
 It is for engineers who run or are learning a service mesh and want to see config changes tested against a cluster, not just linted. It runs one namespace with two echo services, and includes a Jenkinsfile.
