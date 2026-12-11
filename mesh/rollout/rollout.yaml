@@ -1,0 +1,52 @@
+# Canary 10 -> 50 -> 100. Istio enforces the split in each client's Envoy sidecar.
+# Argo Rollouts moves the weights, and the AnalysisTemplate aborts the rollout if the canary fails.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: {name: canary-success, namespace: shop-rollout}
+spec:
+  metrics:
+    - name: success-rate
+      interval: 10s
+      initialDelay: 20s
+      count: 6
+      failureLimit: 1
+      successCondition: result[0] >= 0.95
+      provider:
+        prometheus:
+          address: http://prometheus.istio-system:9090
+          query: |
+            sum(rate(istio_requests_total{reporter="destination",destination_service_namespace="shop-rollout",destination_service_name="web-canary",response_code!~"5.*"}[30s]))
+            /
+            sum(rate(istio_requests_total{reporter="destination",destination_service_namespace="shop-rollout",destination_service_name="web-canary"}[30s]))
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata: {name: web-r, namespace: shop-rollout}
+spec:
+  replicas: 3
+  revisionHistoryLimit: 2
+  selector: {matchLabels: {app: web-r}}
+  template:
+    metadata: {labels: {app: web-r}}
+    spec:
+      containers:
+        - name: echo
+          image: hashicorp/http-echo:1.0
+          args: ["-text=v1", "-listen=:5678"]
+          ports: [{containerPort: 5678}]
+          resources: {requests: {cpu: 20m, memory: 24Mi}}
+  strategy:
+    canary:
+      stableService: web-stable
+      canaryService: web-canary
+      trafficRouting:
+        istio:
+          virtualService: {name: web-r, routes: [primary]}
+      analysis:
+        templates: [{templateName: canary-success}]
+        startingStep: 1
+      steps:
+        - setWeight: 10
+        - pause: {duration: 30s}
+        - setWeight: 50
+        - pause: {duration: 30s}

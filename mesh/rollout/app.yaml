@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop-rollout, labels: {istio-injection: enabled}}
+---
+# web-r is the host clients call. The two services below only select pods; Argo Rollouts
+# adds a pod-template-hash to each selector so stable and canary stay separate.
+apiVersion: v1
+kind: Service
+metadata: {name: web-r, namespace: shop-rollout}
+spec: {selector: {app: web-r}, ports: [{name: http, port: 5678, targetPort: 5678}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-stable, namespace: shop-rollout}
+spec: {selector: {app: web-r}, ports: [{name: http, port: 5678, targetPort: 5678}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-canary, namespace: shop-rollout}
+spec: {selector: {app: web-r}, ports: [{name: http, port: 5678, targetPort: 5678}]}
+---
+# The controller rewrites the two weights below at every step. Do not edit them by hand during a rollout.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: web-r, namespace: shop-rollout}
+spec:
+  hosts: [web-r]
+  http:
+    - name: primary
+      route:
+        - destination: {host: web-stable}
+          weight: 100
+        - destination: {host: web-canary}
+          weight: 0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: client, namespace: shop-rollout}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.1
+          command: ["sleep", "infinity"]
+          resources: {requests: {cpu: 20m, memory: 24Mi}}
